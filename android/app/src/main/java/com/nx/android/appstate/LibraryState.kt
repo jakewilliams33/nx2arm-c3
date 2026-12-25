@@ -165,6 +165,9 @@ class LibraryState @Inject constructor(private val port: PortState,
     fun movePack(e: GameEntry, targetDir: File, onProgress: (PackMover.Progress) -> Unit = {}): PackMover.Result =
         operations.movePack(e, targetDir, onProgress).also { if (it.ok) rescan() }
 
+    fun moveGameData(e: GameEntry, folder: File?, onProgress: (Long, Long) -> Unit): Boolean =
+        try { operations.moveGameData(e, folder, onProgress) } finally { rescan() }
+
     fun moveBlocked(e: GameEntry): GameCleanup.Outcome? = operations.moveBlocked(e)
 
     /**

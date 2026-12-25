@@ -49,6 +49,8 @@ import java.io.File
  * A game takes several files at once: the porter wants update 1.3.0 beside the base game, and files that have to
  * be copied have no folder to look in.
  *
+ * A folder request opens the system's folder picker; only a folder with a path of its own can be used.
+ *
  * [onUnavailable]: a phone without a document picker; the caller shows the built-in browser.
  */
 @Composable
@@ -107,10 +109,18 @@ fun SystemFilePicker(req: PickerRequest, message: (Int, Array<out Any?>) -> Stri
 
     val one = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { take(listOfNotNull(it)) }
     val several = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { take(it) }
+    val tree = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
+        if (uri == null) onCancel()
+        else job = scope.launch {
+            val dir = withContext(Dispatchers.IO) { PickedFiles(ctx.applicationContext).folder(uri) }
+            if (dir != null) onPicked(dir) else { onToast(s(R.string.picker_folder_unreachable)); onCancel() }
+        }
+    }
     // no MIME filter: .nsp and .keys have no type of their own, and a filter would grey them out
     LaunchedEffect(req) {
         try {
-            if (game) { onToast(s(R.string.picker_game_hint)); several.launch(arrayOf("*/*")) } else one.launch(arrayOf("*/*"))
+            if (req.mode == PickerMode.DIR) tree.launch(null)
+            else if (game) { onToast(s(R.string.picker_game_hint)); several.launch(arrayOf("*/*")) } else one.launch(arrayOf("*/*"))
         } catch (e: ActivityNotFoundException) {
             onUnavailable()
         }

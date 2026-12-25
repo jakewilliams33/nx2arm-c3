@@ -35,6 +35,14 @@ class PickedFiles(private val ctx: Context) {
         return Item(uri, PickedPaths.safeName(file?.name ?: name), if (size >= 0) size else file?.length() ?: -1L, file)
     }
 
+    /** The folder behind a picked tree, when the app can list it by its path; null otherwise (a cloud drive has none) */
+    fun folder(tree: Uri): File? {
+        val id = runCatching { DocumentsContract.getTreeDocumentId(tree) }.getOrNull()
+        val primary = Environment.getExternalStorageDirectory().path
+        return PickedPaths.candidates(tree.authority, id, primary, volumeRoots(), allowRoot = true).map(::File)
+            .firstOrNull { it.isDirectory && it.listFiles() != null }
+    }
+
     private fun path(uri: Uri, size: Long): File? {
         if (uri.scheme == "file") return uri.path?.let(::File)?.takeIf { readable(it, size) }
         val id = runCatching { if (DocumentsContract.isDocumentUri(ctx, uri)) DocumentsContract.getDocumentId(uri) else null }.getOrNull()

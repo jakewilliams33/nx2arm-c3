@@ -12,14 +12,15 @@ object PickedPaths {
     const val DOWNLOADS = "com.android.providers.downloads.documents"
 
     /** The paths a document may have, the likeliest first. [primary] is the internal storage's root. */
-    fun candidates(authority: String?, documentId: String?, primary: String, volumes: Map<String, String> = emptyMap()): List<String> {
+    fun candidates(authority: String?, documentId: String?, primary: String, volumes: Map<String, String> = emptyMap(),
+                   allowRoot: Boolean = false): List<String> {
         val id = documentId ?: return emptyList()
         return when (authority) {
             DOWNLOADS -> if (id.startsWith("raw:/")) listOf(id.removePrefix("raw:")) else emptyList()
             EXTERNAL_STORAGE -> {
                 val volume = id.substringBefore(':', "")
                 val rest = id.substringAfter(':', "").trim('/')
-                if (volume.isEmpty() || rest.isEmpty() || rest.split('/').any { it == ".." }) return emptyList()
+                if (volume.isEmpty() || (rest.isEmpty() && !allowRoot) || rest.split('/').any { it == ".." }) return emptyList()
                 val roots = when (volume) {
                     "primary" -> listOf(primary)
                     "home" -> listOf("$primary/Documents")
@@ -27,7 +28,7 @@ object PickedPaths {
                     // all-files access opens
                     else -> listOfNotNull(volumes[volume.lowercase()], "/storage/$volume", "/mnt/media_rw/$volume")
                 }
-                roots.map { "${it.trimEnd('/')}/$rest" }.distinct()
+                roots.map { "${it.trimEnd('/')}/$rest".trimEnd('/') }.distinct()
             }
             else -> emptyList()
         }

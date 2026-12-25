@@ -668,6 +668,7 @@
     <string name="picker_no_base_game">缺少游戏本体：请与更新一起选择</string>
     <string name="picker_no_space">空间不足，无法复制文件：需要 %1$s GB，剩余 %2$s GB</string>
     <string name="picker_failed">无法读取文件：%1$s</string>
+    <string name="picker_folder_unreachable">无法使用这个文件夹：请选择手机、SD 卡或 U 盘上的文件夹</string>
     <string name="picker_reading">正在读取文件…</string>
     <string name="picker_copying">正在复制到 App…</string>
     <string name="picker_copying_why">App 无法直接读取这个位置，需要先复制文件。请保持 App 打开。</string>

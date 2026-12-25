@@ -28,6 +28,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -46,6 +47,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.unit.Density
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.text.font.FontWeight
@@ -60,7 +62,10 @@ import com.nx.android.app.AppActions
 import com.nx.android.appstate.LibraryState
 import com.nx.android.appstate.PortState
 import com.nx.android.core.ui.elapsedSecs
+import com.nx.android.data.AppLog
 import com.nx.android.data.PickedFiles
+import com.nx.android.data.Player
+import com.nx.android.data.library.GameDataMover
 import com.nx.android.data.PrefsStore
 import com.nx.android.domain.GAME_FILE_EXTENSIONS
 import com.nx.android.domain.drivers.DriverRepository
@@ -160,9 +165,48 @@ fun C3Home(
             if (port.phase == PortPhase.DONE) withContext(Dispatchers.IO) { PickedFiles.clearGames(ctx) }
         }
     }
+    // the game's own files: in the app, or moved to another drive (which may be unplugged now)
+    val romfs = entry?.pack?.romfsAt?.takeIf { it.isNotEmpty() }?.let { File(it) }
+    var moves by remember { mutableIntStateOf(0) }
+    val dataAt = remember(romfs?.path, resumed, moves) { romfs?.let { GameDataMover.movedTo(it) } }
+    val dataHere = remember(romfs?.path, resumed, moves, library.games) { romfs == null || romfs.isDirectory }
+    var moving by remember { mutableStateOf<Pair<Long, Long>?>(null) }
+    var askMove by remember { mutableStateOf<Pair<Boolean, File?>?>(null) }   // out (to the folder) or back
+    fun moveData(folder: File?) {
+        val e = entry ?: return
+        if (Player.playProcessAlive(ctx)) { actions.onToast(t("Close the game first.", "Chiudi prima il gioco.")); return }
+        moving = 0L to 0L
+        scope.launch {
+            val said = withContext(Dispatchers.IO) {
+                try {
+                    if (library.moveGameData(e, folder) { done, total -> moving = done to total })
+                        if (folder != null) t("Game data moved.", "Dati del gioco spostati.") else t("Game data is back in the app.", "I dati del gioco sono di nuovo nell'app.")
+                    else t("A port is running: wait for it to end.", "Port in corso: attendi la fine.")
+                } catch (x: GameDataMover.Failed) {
+                    AppLog.line("[RED] [c3data] ${x.why}: ${x.message}")
+                    when (x.why) {
+                        GameDataMover.Why.NO_SPACE -> t("Not enough space there: ${x.needBytes / (1L shl 30) + 1} GB needed.", "Spazio insufficiente: servono ${x.needBytes / (1L shl 30) + 1} GB.")
+                        GameDataMover.Why.FILE_TOO_BIG -> t("This drive is FAT32, which cannot hold files over 4 GB. Format it as exFAT.", "Questa unità è FAT32 e non accetta file oltre 4 GB. Formattala in exFAT.")
+                        GameDataMover.Why.NOT_OURS -> t("The folder \"${GameDataMover.FOLDER}\" there holds other files: choose another place.", "La cartella \"${GameDataMover.FOLDER}\" contiene altri file: scegli un altro posto.")
+                        GameDataMover.Why.READ_ONLY -> t("The app cannot write there: choose another folder.", "L'app non può scrivere lì: scegli un'altra cartella.")
+                        GameDataMover.Why.MISSING -> t("The game data was not found: connect the drive.", "Dati del gioco non trovati: collega l'unità.")
+                        GameDataMover.Why.COPY -> t("Move failed: ${x.message}", "Spostamento non riuscito: ${x.message}")
+                    }
+                } catch (x: Exception) {
+                    AppLog.line("[RED] [c3data] $x")
+                    t("Move failed: ${x.message}", "Spostamento non riuscito: ${x.message}")
+                }
+            }
+            moving = null; moves++; note = said
+            actions.onToast(said)
+        }
+    }
+    // a long copy: the screen stays on, or the phone puts the app to sleep in the middle of it
+    val view = LocalView.current
+    DisposableEffect(moving != null) { view.keepScreenOn = moving != null; onDispose { view.keepScreenOn = false } }
     val failed = port.phase == PortPhase.FAILED || port.phase == PortPhase.INTERRUPTED
     val otherGame = src.isFile && C3PortFailure.otherGame(src.name)   // (c3fail2) Crysis 1's file was ported here by mistake
-    val canPort = envReady && actions.storageOk() && keys.isNotBlank() && src.isFile && !otherGame && !running
+    val canPort = envReady && actions.storageOk() && keys.isNotBlank() && src.isFile && !otherGame && !running && moving == null
     val secs = elapsedSecs(if (running) port.startedAt else 0L)
 
     val dens = LocalDensity.current
@@ -232,10 +276,12 @@ fun C3Home(
                     val status = when {
                         running -> t("Porting…", "Port in corso…")
                         failed -> t("Port failed", "Port non riuscito")
+                        moving != null -> t("Moving the game data… keep the app open and the drive connected", "Sposto i dati del gioco… tieni aperta l'app e collegata l'unità")
+                        entry != null && !dataHere -> t("Connect the drive with the game data", "Collega l'unità con i dati del gioco")
                         entry != null -> t("Ready to play", "Pronto per giocare")
                         else -> t("Not ported yet", "Port non ancora fatto")
                     }
-                    Text(status, color = if (failed) RED else if (entry != null && !running) OK else TEXT, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                    Text(status, color = if (failed) RED else if (entry != null && !dataHere) WARN else if (entry != null && !running) OK else TEXT, fontSize = 16.sp, fontWeight = FontWeight.Bold)
                     if (failed) {   // (c3fail1) why it stopped, on the page itself: a screenshot is enough to help
                         val why = remember(port.log, port.phase) { C3PortFailure.of(port.log, port.phase == PortPhase.INTERRUPTED) }
                         if (why.hint.isNotEmpty()) Text(t(why.hint, why.hintIt), color = TEXT, fontSize = 13.sp)
@@ -259,6 +305,21 @@ fun C3Home(
                                 }.padding(horizontal = 14.dp, vertical = 6.dp)) {
                                 Text(name, color = if (i == aspect) BG else TEXT, fontSize = 14.sp, fontWeight = FontWeight.Bold)
                             }
+                        }
+                    }
+                    moving?.let { (done, total) ->
+                        if (total > 0) LinearProgressIndicator(progress = { (done.toFloat() / total).coerceIn(0f, 1f) },
+                            modifier = Modifier.fillMaxWidth().height(6.dp).clip(RoundedCornerShape(3.dp)), color = CYAN, trackColor = LINE)
+                        Text("%.1f / %.1f GB".format(done / 1073741824.0, total / 1073741824.0), color = DIM, fontSize = 12.sp)
+                    }
+                    // where the game's own files are, and the way to another drive and back
+                    if (!running && moving == null && entry != null && romfs != null) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text(t("Game data", "Dati"), color = TEXT, fontSize = 14.sp, modifier = Modifier.width(80.dp))
+                        Text(dataAt?.path ?: t("in the app (internal storage)", "nell'app (memoria interna)"), color = DIM, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                        if (dataAt != null && dataHere) SmallButton(t("Bring back", "Riporta"), true, Modifier.width(100.dp)) { askMove = false to null }
+                        if (dataHere) SmallButton(t("Move", "Sposta"), true, Modifier.width(80.dp)) {
+                            onRequest(PickerRequest(PickerMode.DIR, emptySet(), File("/storage"), t("Choose a folder for the game data", "Scegli una cartella per i dati del gioco"),
+                                onPicked = { f -> askMove = true to f }))
                         }
                     }
                     // the port: one line and the time
@@ -310,7 +371,7 @@ fun C3Home(
                             // experimental port, so a fresh install must start it that way (the nx2Arm library ticks it itself)
                             actions.onStartPort(src, library.configOf(src).copy(experimental = true))
                         }
-                        BigButton(t("PLAY", "GIOCA"), OK, entry != null && !running, Modifier.weight(1.4f)) {
+                        BigButton(t("PLAY", "GIOCA"), OK, entry != null && !running && moving == null && dataHere, Modifier.weight(1.4f)) {
                             entry?.pack?.let { p ->
                                 // a new port writes 20:9 again: the chosen shape goes back in first (same places, nothing if 20:9)
                                 scope.launch {
@@ -340,6 +401,16 @@ fun C3Home(
                     if (note.isNotEmpty()) Text(note, color = DIM, fontSize = 12.sp, modifier = Modifier.padding(top = 4.dp))
                 }
             }
+        }
+
+        askMove?.let { (out, folder) ->
+            AlertDialog(onDismissRequest = { askMove = null },
+                title = { Text(if (out) t("Move the game data?", "Spostare i dati del gioco?") else t("Bring the game data back?", "Riportare i dati del gioco?")) },
+                text = { Text(if (out) t("To: ${folder?.path}/${GameDataMover.FOLDER}\n\nThis frees most of the space the game takes on the phone. The drive must be connected whenever you play: unplugging it during play stops the game. A slow drive makes loading longer.",
+                                        "In: ${folder?.path}/${GameDataMover.FOLDER}\n\nLibera quasi tutto lo spazio che il gioco occupa sul telefono. L'unità deve essere collegata quando giochi: se la scolleghi il gioco si ferma. Un'unità lenta allunga i caricamenti.")
+                              else t("The files are copied into the phone's internal storage and removed from the drive.", "I file vengono copiati nella memoria interna e tolti dall'unità.")) },
+                confirmButton = { TextButton(onClick = { askMove = null; moveData(folder) }) { Text(if (out) t("Move", "Sposta") else t("Bring back", "Riporta")) } },
+                dismissButton = { TextButton(onClick = { askMove = null }) { Text(t("Cancel", "Annulla")) } })
         }
 
         if (gearOpen) {

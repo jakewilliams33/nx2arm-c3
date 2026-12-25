@@ -669,6 +669,7 @@
     <string name="picker_no_base_game">The base game is missing: choose it together with the update</string>
     <string name="picker_no_space">Not enough space to copy the file: %1$s GB needed, %2$s GB free</string>
     <string name="picker_failed">The file could not be read: %1$s</string>
+    <string name="picker_folder_unreachable">This folder cannot be used: choose one on the phone, an SD card or a USB drive</string>
     <string name="picker_reading">Reading the file…</string>
     <string name="picker_copying">Copying into the app…</string>
     <string name="picker_copying_why">This place gives the app no direct access, so the file is copied first. Keep the app open.</string>

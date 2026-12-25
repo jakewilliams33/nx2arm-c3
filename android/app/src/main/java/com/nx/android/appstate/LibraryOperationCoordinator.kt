@@ -1,6 +1,7 @@
 package com.nx.android.appstate
 
 import com.nx.android.data.library.GameCleanupFiles
+import com.nx.android.data.library.GameDataMover
 import com.nx.android.data.library.LibraryFileScanner
 import com.nx.android.data.library.PackMoverFiles
 import com.nx.android.domain.GameCleanup
@@ -80,6 +81,23 @@ class LibraryOperationCoordinator @Inject constructor(
             val result = PackMoverFiles.move(pack, targetDir, onProgress)
             if (result.ok) repository.rememberPackPath(entry.titleId, File(targetDir, pack.name).absolutePath)
             return result
+        } finally {
+            synchronized(moving) { moving.remove(entry.titleId) }
+        }
+    }
+
+    /**
+     * nx2arm-c3: moves the game's own files to [folder] on another drive, or back into the app (null). A port
+     * cannot begin meanwhile. False: something else is using them; a failed copy throws and changes nothing.
+     */
+    fun moveGameData(entry: GameEntry, folder: File?, onProgress: (Long, Long) -> Unit): Boolean {
+        val romfs = entry.pack?.romfsAt?.takeIf { it.isNotEmpty() }?.let(::File) ?: return false
+        synchronized(moving) {
+            if (port.running || !moving.add(entry.titleId)) return false
+        }
+        try {
+            if (folder != null) GameDataMover.moveOut(romfs, folder, onProgress) else GameDataMover.moveBack(romfs, onProgress)
+            return true
         } finally {
             synchronized(moving) { moving.remove(entry.titleId) }
         }

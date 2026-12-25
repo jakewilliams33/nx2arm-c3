@@ -23,6 +23,7 @@ This repository and its releases contain **no game files and no keys**. You brin
 2. In the app, pick `prod.keys`, the game (select the base game and the update together) and the firmware (optional), from internal storage, an SD card, a USB drive or a cloud drive. Wait for the one-time environment setup.
 3. Press **PORT** and keep the app open: about 7 minutes on the test phone (Snapdragon 8 Gen 1). Afterwards the game runs without the original
    files: you can move them to a computer to free the space, and bring them back only to port again.
+   To free the phone's storage, *Game data > Move* on the start page puts the game's files in a folder on an SD card or USB drive (exFAT, not FAT32); keep it connected while you play.
 4. Press **PLAY**. All settings (layout, graphics, controls) are in the game's own menu: tap the gear at the top.
    From beta08 the gear on the app's start page has them too, each one explained.
 

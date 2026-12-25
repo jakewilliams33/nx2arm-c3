@@ -346,7 +346,7 @@ fun AppRoot(
                                     })
                             }
                         }
-                    } else if (req.mode == PickerMode.FILE && !noSystemPicker) {
+                    } else if (!noSystemPicker) {
                         SystemFilePicker(
                             req = req,
                             message = locale::str,
@@ -359,7 +359,7 @@ fun AppRoot(
                             onUnavailable = { noSystemPicker = true },
                         )
                     } else {
-                        // a folder (the porter needs its path), or a phone without a document picker
+                        // a phone without a document picker
                         FilePickerScreen(
                             req = req,
                             volumes = volumes,

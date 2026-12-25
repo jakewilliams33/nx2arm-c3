@@ -27,6 +27,10 @@ class PickedPathsTest {
         assertEquals(emptyList<String>(), PickedPaths.candidates(PickedPaths.DOWNLOADS, "msf:42", home))
     }
 
+    @Test fun aFolderMayBeADrivesRoot() =
+        assertEquals(listOf("/storage/1A2B-3C4D", "/mnt/media_rw/1A2B-3C4D"),
+            PickedPaths.candidates(PickedPaths.EXTERNAL_STORAGE, "1A2B-3C4D:", home, allowRoot = true))
+
     @Test fun rawDownloads() =
         assertEquals(listOf("$home/Download/g.nsp"), PickedPaths.candidates(PickedPaths.DOWNLOADS, "raw:$home/Download/g.nsp", home))
 
