@@ -1,7 +1,9 @@
 package com.nx.android.data
 
 import android.content.Context
+import android.os.Build
 import android.os.Environment
+import android.os.storage.StorageManager
 import com.nx.android.R
 import java.io.File
 
@@ -47,6 +49,12 @@ object StorageVolumes {
             val root = path.substringBefore("/Android/data")
             if (root == internal.path || out.any { it.second.path == root }) continue
             if (File(root).isDirectory) out += locale.str(R.string.storage_sd_card, root.substringAfterLast('/')) to File(root)
+        }
+        // USB drives: getExternalFilesDirs leaves them out, the storage manager knows them
+        if (Build.VERSION.SDK_INT >= 30) for (v in ctx.getSystemService(StorageManager::class.java)?.storageVolumes.orEmpty()) {
+            val root = v.directory ?: continue
+            if (v.isPrimary || out.any { it.second.path == root.path } || !root.canRead()) continue
+            out += (v.getDescription(ctx) ?: root.name) to root
         }
         return out
     }

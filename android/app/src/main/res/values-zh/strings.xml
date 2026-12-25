@@ -4,7 +4,7 @@
     <string name="app_tab_builds">构建</string>
     <string name="app_tab_settings">设置</string>
     <string name="app_storage_permission_needed">需要存储权限</string>
-    <string name="app_storage_permission_picker">内置文件管理器需要「所有文件访问」权限才能列出游戏文件。</string>
+    <string name="app_storage_permission_picker">App 需要「所有文件访问」权限才能直接读取游戏文件。</string>
     <string name="app_grant_permission">去授权</string>
     <string name="app_refresh_library">刷新游戏库</string>
     <string name="app_stage_and_time">阶段 %1$s/%2$s %3$s 分 %4$s 秒</string>
@@ -663,6 +663,14 @@
     <string name="lib_delete_confirm_body">将删除该游戏的全部存档数据，此操作不可恢复。如需保留当前进度，请先执行「导出存档」。</string>
     <string name="lib_deleted">已删除</string>
     <string name="lib_delete_failed">存档没有删除成功：%1$s</string>
+    <string name="picker_game_hint">请同时选择本体与 1.3.0 更新：长按一个文件，再点另一个</string>
+    <string name="picker_wrong_type">这里不能使用 %1$s（需要：%2$s）</string>
+    <string name="picker_no_base_game">缺少游戏本体：请与更新一起选择</string>
+    <string name="picker_no_space">空间不足，无法复制文件：需要 %1$s GB，剩余 %2$s GB</string>
+    <string name="picker_failed">无法读取文件：%1$s</string>
+    <string name="picker_reading">正在读取文件…</string>
+    <string name="picker_copying">正在复制到 App…</string>
+    <string name="picker_copying_why">App 无法直接读取这个位置，需要先复制文件。请保持 App 打开。</string>
     <string name="picker_no_files">这里没有文件</string>
     <string name="picker_no_game_files">没有符合后缀的游戏文件</string>
     <string name="picker_pick_file">选定此文件</string>

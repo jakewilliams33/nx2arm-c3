@@ -113,6 +113,7 @@ import com.nx.android.feature.environment.EnvChip
 import com.nx.android.feature.environment.EnvironmentCheckViewModel
 import com.nx.android.feature.environment.GameProfilesDialog
 import com.nx.android.feature.filepicker.FilePickerScreen
+import com.nx.android.feature.filepicker.SystemFilePicker
 import com.nx.android.feature.filepicker.PickerMode
 import com.nx.android.domain.UpdatePhase
 import com.nx.android.feature.filepicker.PickerRequest
@@ -300,7 +301,9 @@ fun AppRoot(
                     )
                     }
                 }
-            val volumes = remember(ctx, locale.mode) { StorageVolumes.list(ctx, locale) }
+            // read again for each request: a drive may have been plugged in since
+            val volumes = remember(ctx, locale.mode, pickerReq) { StorageVolumes.list(ctx, locale) }
+            var noSystemPicker by remember { mutableStateOf(false) }
             pickerReq?.let { req ->
                 Box(Modifier
                     .fillMaxSize()
@@ -343,7 +346,20 @@ fun AppRoot(
                                     })
                             }
                         }
+                    } else if (req.mode == PickerMode.FILE && !noSystemPicker) {
+                        SystemFilePicker(
+                            req = req,
+                            message = locale::str,
+                            onToast = actions.onToast,
+                            onPicked = { f ->
+                                pickerReq = null
+                                req.onPicked(f)
+                            },
+                            onCancel = { pickerReq = null },
+                            onUnavailable = { noSystemPicker = true },
+                        )
                     } else {
+                        // a folder (the porter needs its path), or a phone without a document picker
                         FilePickerScreen(
                             req = req,
                             volumes = volumes,

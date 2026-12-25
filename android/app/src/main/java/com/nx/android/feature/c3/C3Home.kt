@@ -60,6 +60,7 @@ import com.nx.android.app.AppActions
 import com.nx.android.appstate.LibraryState
 import com.nx.android.appstate.PortState
 import com.nx.android.core.ui.elapsedSecs
+import com.nx.android.data.PickedFiles
 import com.nx.android.data.PrefsStore
 import com.nx.android.domain.GAME_FILE_EXTENSIONS
 import com.nx.android.domain.drivers.DriverRepository
@@ -150,6 +151,15 @@ fun C3Home(
     LifecycleResumeEffect(Unit) { resumed++; onPauseOrDispose { } }
 
     val running = port.running
+    // a port that finished here no longer needs the dumps copied into the app (files with no path of their own)
+    var wasRunning by remember { mutableStateOf(false) }
+    LaunchedEffect(running, port.phase) {
+        if (running) wasRunning = true
+        else if (wasRunning) {
+            wasRunning = false
+            if (port.phase == PortPhase.DONE) withContext(Dispatchers.IO) { PickedFiles.clearGames(ctx) }
+        }
+    }
     val failed = port.phase == PortPhase.FAILED || port.phase == PortPhase.INTERRUPTED
     val otherGame = src.isFile && C3PortFailure.otherGame(src.name)   // (c3fail2) Crysis 1's file was ported here by mistake
     val canPort = envReady && actions.storageOk() && keys.isNotBlank() && src.isFile && !otherGame && !running

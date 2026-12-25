@@ -278,7 +278,7 @@ private fun buildEntries(
  * Whether a file may be picked: its name ends with the wanted extension. A compound
  * extension works too ("tar.gz" matches "game.tar.gz").
  */
-private fun matchesExtension(name: String, extensions: Set<String>): Boolean {
+internal fun matchesExtension(name: String, extensions: Set<String>): Boolean {
     if (extensions.isEmpty()) return true
     val lower = name.lowercase()
     return extensions.any { lower.endsWith("." + it.trim().removePrefix(".").lowercase()) }

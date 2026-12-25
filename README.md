@@ -20,7 +20,7 @@ This repository and its releases contain **no game files and no keys**. You brin
 ## Install and play
 
 1. Download `Crysis3-C3-<version>.apk` from the [latest release](../../releases/latest) and install it.
-2. In the app, pick `prod.keys`, the base game file and the firmware (optional). Wait for the one-time environment setup.
+2. In the app, pick `prod.keys`, the game (select the base game and the update together) and the firmware (optional), from internal storage, an SD card, a USB drive or a cloud drive. Wait for the one-time environment setup.
 3. Press **PORT** and keep the app open: about 7 minutes on the test phone (Snapdragon 8 Gen 1). Afterwards the game runs without the original
    files: you can move them to a computer to free the space, and bring them back only to port again.
 4. Press **PLAY**. All settings (layout, graphics, controls) are in the game's own menu: tap the gear at the top.
@@ -99,7 +99,7 @@ Tap the gear. Changes apply at once, except the rows marked *restart*: close the
 | Dynamic resolution | Lowers the resolution when the scene is heavy | Off |
 | Mode | Handheld or docked. Docked is heavier | Handheld |
 | Super resolution | Sharpens the enlarged picture, costs little | On |
-| GPU turbo | Keeps the graphics chip at full speed: fewer drops, more heat | On |
+| GPU turbo | Keeps the graphics chip at full speed: fewer drops, more heat. On a Snapdragon 8 Elite, only while frames come late | On |
 
 ### CRYSIS
 
