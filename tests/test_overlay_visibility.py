@@ -141,6 +141,7 @@ static _Atomic int g_set_stretch;   // front_android.c: the Fill screen switch (
 static _Atomic int g_motion_on = 1;   // front_android.c: the Motion aiming row's live switch
 static void motion_set(int on) { atomic_store(&g_motion_on, on); }   // front_android.c: the gyroscope's live registration (the sensor side is not in this slice)
 static _Atomic int g_menu_exit_armed;   // front_android.c: Exit game armed (one press; the next press on it ends the game)
+static void turbo_env(int on) { if (on) setenv("DM_GPU_TURBO", "1", 1); else unsetenv("DM_GPU_TURBO"); }   // front_android.c: a phone other than the 8 Elite
 static int exits;
 void dm_overlay_redraw(void) {}
 void dm_haptics_android_set(int on) { (void)on; }

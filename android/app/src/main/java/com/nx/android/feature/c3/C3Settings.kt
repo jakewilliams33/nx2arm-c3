@@ -98,7 +98,7 @@ object C3Rows {
             steps("Mode", "Modalità", "docked", 0, listOf(0, 1), listOf("Handheld" to "Portatile", "Docked" to "Dock"),
                 "Docked: the game believes it is on the TV. More detail, heavier.", "Dock: il gioco crede di essere sulla TV. Più dettagli, più pesante."),
             flag("Super resolution", "Super risoluzione", "sr", 1, "Sharpens the picture when it is enlarged to the screen. Costs little.", "Rende più nitida l'immagine ingrandita sullo schermo. Costa poco."),
-            flag("GPU turbo", "GPU turbo", "gpu_turbo", 1, "Keeps the graphics chip at full speed: fewer drops, more heat.", "Tiene il chip grafico al massimo: meno cali, più calore."),
+            flag("GPU turbo", "GPU turbo", "gpu_turbo", 1, "Keeps the graphics chip at full speed: fewer drops, more heat. On a Snapdragon 8 Elite, only while frames come late.", "Tiene il chip grafico al massimo: meno cali, più calore. Su uno Snapdragon 8 Elite, solo quando i fotogrammi arrivano in ritardo."),
         )),
         Triple("CRYSIS", "CRYSIS", listOf(
             C3Row("Use button", "Tasto usa", "The hand to pick up, open or grab. Pop-up: only when there is something to use. Fixed: always there.",

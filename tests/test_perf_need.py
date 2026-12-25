@@ -33,7 +33,7 @@ static int nlog;
 #include <stdlib.h>
 static int64_t t_now; static int64_t perf_now(void) { return t_now; }
 static int late_n, held_n; static int shown_late(void) { return late_n; } static int frame_held(void) { return held_n; }
-static int64_t g_gpu_mean;
+static int64_t g_gpu_mean; static int pin_n = -1; static int fps_pin(void) { return pin_n; }
 ''' + need_off + '\n' + turbo + r'''
 static int64_t g_replay_mean;
 static int pins[64], npins, pin_result; static long pin_hi = 4320;
@@ -70,6 +70,11 @@ int main(void) {
     held_n = 0; g_gpu_mean = 8000000; t_now = 1000 * S; assert(turbo_need(1) == 1);
     for (int i = 0; i < 6; i++) { g_gpu_mean = 5900000; t_now += 400 * S; assert(turbo_need(1) == 0); held_n = 1; t_now += 1 * S; assert(turbo_need(0) == 1); held_n = 0; }
     g_gpu_mean = 6100000; t_now += 400 * S; assert(turbo_need(1) == 1);
+    /* a pinned rate on a device with no present times keeps it on: no reading would say that frames are late */
+    late_n = -1; pin_n = 2; held_n = 0; g_gpu_mean = 1000000; t_now += 400 * S; assert(turbo_need(0) == 1 && turbo_need(1) == 1);
+    /* pinned with readings: only late frames turn it on */
+    late_n = 0; assert(turbo_need(0) == 0); late_n = 4; assert(turbo_need(0) == 1);
+    late_n = 0; pin_n = -1;
 
     /* pinning: looked at every 60 calls; nothing while the replay time is not known */
     t_now = 300 * S; calls(60); assert(npins == 0);
@@ -107,6 +112,23 @@ int main(void) {
             self.assertEqual(r.returncode, 0, r.stderr)
             r = subprocess.run([str(exe)], capture_output=True, text=True, timeout=60)
             self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+
+    def test_a_pinned_rate_is_not_held_below_its_target(self):
+        src = csrc.read('nxnative/dm/android/perf_android.c')
+        held = next(ln for ln in src.splitlines() if ln.startswith('static int frame_held(void) {'))
+        harness = '''
+#include <assert.h>
+static int g_step, pin_n = -1; static int dm_nvn_frame_held(void) { return 0; } static int adaptive_enabled(void) { return 1; }
+static int fps_pin(void) { return pin_n; } static int fps_cap_step(void) { return 0; }
+''' + held + '''
+int main(void) { assert(!frame_held()); g_step = 2; assert(frame_held()); pin_n = 2; assert(!frame_held()); return 0; }
+'''
+        with tempfile.TemporaryDirectory(prefix='nx2a-frame-held-') as tmp:
+            c, exe = Path(tmp) / 'test.c', Path(tmp) / 'test'
+            c.write_text(harness, encoding='utf-8')
+            r = subprocess.run([shutil.which('cc') or shutil.which('clang'), '-std=gnu11', str(c), '-o', str(exe)], capture_output=True, text=True)
+            self.assertEqual(r.returncode, 0, r.stderr)
+            self.assertEqual(subprocess.run([str(exe)]).returncode, 0)
 
     def test_pin_set_picks_the_cores(self):
         """pin_set itself on this machine: every core always works; prime and big say when the clocks are unknown or alike"""

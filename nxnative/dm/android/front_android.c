@@ -269,6 +269,14 @@ static int g_cfg_low;   // 1 when this start loaded the quality set of 60 / 60 L
 static int profile_wants_low(void) { return 0; }   // nx2arm-c3: always the full quality set (Low broke the sky); no profile asks for a restart
 __attribute__((unused)) static int profile_wants_low_upstream(void) { const char *pe = getenv("DM_FPS_PIN"), *de = getenv("DM_DYN_SCALE"); int pin = pe ? atoi(pe) : 0, dyn = de && de[0] && strcmp(de, "0") != 0; return (pin != 30 && pin != 0) || (pin == 30 && dyn); }   // 30 keeps the full set; 30 Low, 40, 60 and 60 Low the low one
 int dm_profile_restart(void) { return profile_wants_low() != (g_cfg_low != 0); }   // gfx_vk_present.c: the profile row asks for a restart
+// nx2arm-c3: the GPU turbo switch's value. On a Snapdragon 8 Elite (SM8750, Adreno 830) it is "need": the highest clock only while frames are late, because
+// held all the time it costs heat that chip does not need to spend (perf_android.c turbo_need, measured on an AYN Odin 3). Any other phone keeps the highest clock.
+// DM_GPU_TURBO_SMART=1 / 0 (env.txt) chooses it by hand
+static int turbo_smart(void) {
+    const char *e = getenv("DM_GPU_TURBO_SMART"); if (e && *e) return atoi(e) != 0;
+    char soc[PROP_VALUE_MAX] = ""; __system_property_get("ro.soc.model", soc); return !strncmp(soc, "SM8750", 6);
+}
+static void turbo_env(int on) { if (on) setenv("DM_GPU_TURBO", turbo_smart() ? "need" : "1", 1); else unsetenv("DM_GPU_TURBO"); }
 static void settings_load(void) {
     char p[600]; snprintf(p, sizeof p, "%s/settings.txt", g_root); FILE *f = fopen(p, "r"); char line[256]; int seen_overlay = 0, seen_wheel = 0;
     { const char *e = getenv("DM_FPS_TARGET"); int v = e ? atoi(e) : 0; atomic_store(&g_set_fps_tgt, v == 60 || v == 30 ? v : 0); }   // the row shows what is in effect (env.txt's, until the player chooses)
@@ -287,7 +295,7 @@ static void settings_load(void) {
         else if (sscanf(line, "fps_target=%d", &v) == 1) { atomic_store(&g_set_fps_tgt, v == 60 || v == 30 ? v : 0); if (v) setenv("DM_FPS_TARGET", v == 60 ? "60" : "30", 1); else unsetenv("DM_FPS_TARGET"); }   // over env.txt's, as docked
         else if (sscanf(line, "fps_pin=%d", &v) == 1) { int n = v == 60 || v == 40 || v == 30 ? v : 0; atomic_store(&g_set_fps_pin, n); if (n) setenv("DM_FPS_PIN", n == 60 ? "60" : n == 40 ? "40" : "30", 1); else unsetenv("DM_FPS_PIN"); }   // over env.txt's, as fps_target
         else if (sscanf(line, "dyn=%d", &v) == 1) { (void)v; unsetenv("DM_DYN_SCALE"); }   // nx2arm-c3: the dynamic resolution always starts off (the menu's switch, live); settings.txt's dyn=1 from a game where it was on brought it back as "high" at 60's budget: a quarter of the picture and stutter
-        else if (sscanf(line, "gpu_turbo=%d", &v) == 1) { atomic_store(&g_set_gpu_turbo, v != 0); if (v) setenv("DM_GPU_TURBO", "1", 1); else unsetenv("DM_GPU_TURBO"); }   // over env.txt's
+        else if (sscanf(line, "gpu_turbo=%d", &v) == 1) { atomic_store(&g_set_gpu_turbo, v != 0); turbo_env(v); }   // over env.txt's
         else if (sscanf(line, "motion=%d", &v) == 1) { atomic_store(&g_motion_on, v != 0); setenv("DM_MOTION", v ? "1" : "0", 1); }   // over env.txt's and the app's per-game setting (shake_start reads it at the input thread's start)
         else if (sscanf(line, "opacity=%d", &v) == 1) atomic_store(&g_set_opacity, v < OV_OPACITY_MIN ? OV_OPACITY_MIN : v > OV_OPACITY_MAX ? OV_OPACITY_MAX : v);
         else if (sscanf(line, "grid=%d", &v) == 1) atomic_store(&g_set_grid, v != 0);
@@ -1298,7 +1306,7 @@ static void menu_do(int item) {
     }
     else if (item == OVM_OC) {   // the GPU's turbo clock, off -> on (DM_GPU_TURBO, live; auto and need stay env.txt's)
         int on = !atomic_load(&g_set_gpu_turbo); atomic_store(&g_set_gpu_turbo, on);
-        if (on) setenv("DM_GPU_TURBO", "1", 1); else unsetenv("DM_GPU_TURBO");
+        turbo_env(on);
         atomic_fetch_add(&g_fps_ver, 1); settings_save();
     }
     else if (item >= OVM_T_ASYNC && item <= OVM_T_QVP) {   // nx2arm-c3: a Tests row: the env switch flips now (live for the pipelines and the order), kept for the next start

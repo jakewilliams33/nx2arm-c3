@@ -76,8 +76,10 @@ static int turbo_auto(int on) {
 #define NEED_OFF_NS 11700000ll
 #define NEED_OFF_MIN_NS 6000000ll
 static int frame_held(void);   // (below dm_perf_frame: the adaptive rate's state)
+static int fps_pin(void);
 static int turbo_need(int on) {
     static int64_t since, off_at, hold = 10000000000ll, lim = NEED_OFF_NS; int64_t now = perf_now(); int late = shown_late(), held = frame_held();
+    if (late < 0 && fps_pin() >= 0) return 1;   // a pinned rate and no present times: nothing would tell that frames are late
     if (!on) {
         if (!held && late < 4) return 0;
         if (off_at && now - off_at < 30000000000ll) { hold = hold * 2 > 300000000000ll ? 300000000000ll : hold * 2; lim = lim * 4 / 5 < NEED_OFF_MIN_NS ? NEED_OFF_MIN_NS : lim * 4 / 5; }
@@ -474,7 +476,7 @@ void dm_perf_frame(double period) {
 
 // Whether the game is held below its target: the frame step holds frames longer than its cap (hle_nvn.c), or the adaptive rate stepped down (DM_GPU_TURBO=need)
 __attribute__((weak)) int dm_nvn_frame_held(void) { return 0; }
-static int frame_held(void) { return dm_nvn_frame_held() || (adaptive_enabled() && g_step > fps_cap_step()); }
+static int frame_held(void) { return dm_nvn_frame_held() || (adaptive_enabled() && fps_pin() < 0 && g_step > fps_cap_step()); }   // a pinned step is the player's target, not a rate held below it
 
 // The window's frame rate: the game's rate, so the display can pick a mode it divides (60 / 120 Hz rather than 144 Hz for a 60 fps game).
 void dm_perf_window(ANativeWindow *w, double fps) {
